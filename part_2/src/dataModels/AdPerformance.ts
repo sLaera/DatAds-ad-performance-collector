@@ -58,6 +58,7 @@ AdPerformanceSchema.index(
     adId: 1,
     adGroupId: 1,
     date: 1,
+    source: 1,
   },
   {
     unique: true,
@@ -72,6 +73,7 @@ AdPerformanceSchema.index(
     campaignId: 1,
     adId: 1,
     date: 1,
+    source: 1,
   },
   {
     unique: true,

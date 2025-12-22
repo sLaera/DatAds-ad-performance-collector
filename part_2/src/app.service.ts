@@ -113,6 +113,7 @@ class AppService {
             campaignId: ad.campaignId,
             adId: ad.adId,
             date: ad.date,
+            source: ad.source,
           },
           update: { $set: ad },
           upsert: true,
@@ -120,9 +121,7 @@ class AppService {
       }));
       const result = await this.adPerformanceModel.bulkWrite(operations);
 
-      this.logger.log(
-        `Upsert completed on ${result.upsertedCount} records`,
-      );
+      this.logger.log(`Upsert completed on ${result.upsertedCount} records`);
     } catch (error: unknown) {
       const errorMessage =
         error instanceof Error ? error.message : 'Unknown error';
