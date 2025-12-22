@@ -7,29 +7,31 @@ The system adopts a **modular, queue-driven architecture** designed for reliabil
 Job scheduling is handled using **NestJS CronJobs**, which only generate ingestion that are pushed into **BullMQ** queues backed by **Redis**, creating decoupling between triggering and executing jobs.
 This improves fault tolerance, because worker failures do not interrupt scheduling, and Redis retains all job states.
 
-Multiple queues—such as `ingest-jobs`, `to-process-jobs`, and a dedicated **dead-letter queue**—allow each stage of the pipeline to scale independently and isolate failures.
+Multiple queues such as `ingest-jobs`, `to-process-jobs`, and a dedicated **dead-letter queue** allow each stage of the pipeline to scale independently and isolate failures.
 
 ## **Worker Architecture**
 
-API ingestion is managed by a NestJS-based **API Poller Worker**, which uses Axios to call external advertising APIs. Failed jobs use **exponential backoff** and move to the dead-letter queue after a configurable number of retries, ensuring robustness against temporary API instability.
+API calls are managed by a NestJS **API Poller Worker**, which uses Axios to call external advertising APIs and Bottleneck to handle rate limiting. Failed jobs are put back in the queue with **exponential backoff** and move to the dead-letter queue after a configurable number of retries, ensuring robustness against temporary API instability.
 
-A separate **Data Processor Worker** handles normalization, deduplication, metric calculation, and database writes. A composite primary key enforces deduplication at the persistence level, simplifying logic and guaranteeing consistency.
+A separate **Data Processor Worker** handles, deduplication, metric calculation, and database writes. Upsert with filtering and compound unique indexes enforces deduplication at the persistence level, simplifying logic and guaranteeing consistency.
 
 This separation of responsibilities enables horizontal scaling for both ingestion and processing based on queue pressure.
 
 ## **Storage Layer**
 
-The system uses **PostgreSQL with TimescaleDB** extensions. TimescaleDB provides hypertable partitioning, compression, and retention policies, enabling fast ingestion and efficient analytical queries.
-PostgreSQL ensures ACID consistency and rich SQL filtering capabilities, making it a better fit than NoSQL alternatives for complex, aggregated analytics.
+The system uses **MongoDB** as the primary data store, chosen for its flexibility, horizontal scalability, and suitability for high-throughput ingestion pipelines.
+Data ingested from external APIs is stored as **time-series documents**, leveraging MongoDB’s Time Series Collections, which provide automatic bucketing, efficient storage, and optimized query performance for temporal workloads. This structure is well-suited for campaign metrics and periodically collected advertising data.
+
+Frequently accessed aggregations can be precomputed with aggregation pipeline and stored in dedicated collections to optimize query latency.
 
 ## **Query API Layer**
 
-A dedicated **NestJS API service** exposes endpoints for retrieving aggregated campaign performance. To ensure low latency, frequently accessed queries use **Redis** as a caching layer. More complex time-series aggregations rely on TimescaleDB continuous aggregates to keep query performance high even under load.
+A dedicated **NestJS API service** exposes endpoints for retrieving aggregated campaign performance. To ensure low latency, frequently accessed queries use **Redis** as a caching layer. MongoDB aggregation pipelines handle more complex filtering, grouping, and time-based analytics directly at the database level.
 
 ## **Deployment Model**
 
 All components are packaged into a unified **Docker** image and deployed as separate containers running different commands (API, scheduler, poller, processor).
-**Kubernetes** orchestrates these containers, providing autoscaling based on CPU usage for API pods and queue depth for worker pods. Managed services such as **AWS ElastiCache** (Redis) and **AWS RDS** (PostgreSQL + TimescaleDB) can be ued for deployment of the queue and the Database.
+**Kubernetes** orchestrates these containers, providing autoscaling based on CPU usage for API pods and queue depth for worker pods. Managed services such as **AWS ElastiCache** for Redis and **Atlas Database** for MongoDb can be ued for deployment of the queue and the Database.
 
 ## **Observability, Logging, and Monitoring**
 

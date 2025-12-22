@@ -1,8 +1,61 @@
+# **Project Architectural & Implementation Documentation**
+
+## **Part 1: Architectural Design**
+
+The system is designed following a microservices-inspired architecture using **NestJS** as the core framework. The primary objective is to ensure high availability, scalability, and fault tolerance through a decoupled, worker-based system.
+
+### **Core Components**
+
+* **NestJS Framework:** Provides the modular structure for the application.
+* **BullMQ + Redis:** Acts as the messaging backbone, facilitating communication between the scheduler and various workers via distributed queues.
+* **MongoDB:** Serves as the primary data store, utilizing its flexible schema to handle diverse advertising data formats and its native time-series capabilities for efficient metric storage.
+* **Worker Separation:** The logic is split into dedicated workers (Pollers and Processors) to ensure that heavy I/O operations or data transformations do not block the main application or scheduling logic.
+
+---
+
+## **Part 2: Data Polling and Data Processing**
+
+This phase focuses on the Data Polling and Data Processing, implemented in NestJS with **In-Memory MongoDB** database.
+
+### **Key Features**
+
+* **Multi-Platform Extensibility:** While the current implementation includes a dedicated service for calling **Facebook Ads APIs**, the architecture is designed to be easily extended to **Google Ads** and **TikTok Ads**.
+* **Flexible Parameters:** The polling mechanism supports dynamic configurations, including different date ranges.
+* **Testing Suite:** Testing strategies have been implemented, including:
+* **Unit Tests:** Validating the logic of the service and data transformations.
+* **E2E (End-to-End) Tests:** Ensuring the entire flow, from calling api to database persistence, works correctly.
+
+---
+
+## **Part 3: Query API Layer**
+
+The final part of the project involves exposing the stored data through a public-facing API, expanding upon the codebase developed in Part 2.
+
+### **Implemented Endpoints**
+
+* **`GET /api/performance`**: This endpoint was fully implemented. It retrieves aggregated metrics from MongoDB, allowing users to query performance data processed in the previous stage.
+
+* **`GET /api/top-performing`**: Due to time constraints, this endpoint has not been implemented in the current codebase. However, a detailed implementation strategy is provided in the **README.md**, outlining the necessary aggregation pipelines and logic.
+* **Proposed Testing:** The documentation includes a description of the tests required for the endpoints.
+
+---
+
+## **Use of LLMs (Large Language Models)**
+
+In the development of this project, Large Language Models were leveraged to optimize productivity in the following areas:
+
+* **Documentation:** Ensuring professional formatting, clear English prose, and structured technical explanations.
+* **DTO Generation:** Rapidly generating dtos to avoid manual, repetitive field mapping.
+* **Test Snippets:** Writing boilerplate code and simpler test cases for unit testing.
+
+<details>
+<summary> In depth design explanation </summary>
+
 # **Architectural Design Documentation**
 
 ## **1. Overview**
 
-The system is built using **NestJS** as the core framework, with **BullMQ + Redis** for distributed job queues, **TimescaleDB (PostgreSQL)** for time-series optimized storage, and **Kubernetes** for orchestration and autoscaling.
+The system is built using **NestJS** as the core framework, with **BullMQ + Redis** for distributed job queues, **MongoDB** for flexible time-series and document storage, and **Kubernetes** for orchestration and autoscaling.
 
 ---
 
@@ -23,10 +76,10 @@ Each advertising platform has its own polling frequency (e.g., every 5 minutes, 
 
 BullMQ (backed by Redis) acts as the central buffer between the scheduler, the API Poller, and the Data Processor.
 
-We define multiple queues:
+queues:
 
 * **ingest-jobs** → for API poller workers
-* **to-process-jobs** → raw data waiting for processing
+* **to-process-jobs** → data waiting for processing
 * **dead-letter-jobs** → failed jobs after N retries
 
 This queue-based decoupling is the foundation of system reliability.
@@ -42,19 +95,13 @@ This queue-based decoupling is the foundation of system reliability.
 
 # **4. API Poller (Worker)**
 
-The API Poller is a dedicated NestJS worker that consumes jobs from the **ingest-jobs queue**. It is responsible for calling external advertising APIs using Axios.
+The API Poller is a dedicated NestJS worker that consumes jobs from the **ingest-jobs queue**. It is responsible for calling external advertising APIs using Axios and grouping multiple pages before pushing data in the queue.
 
 ### **Failure Handling**
 
 * If an API call fails, the job is reinserted in the queue with an **exponential backoff delay**.
 * After N failed attempts (configurable, typically 5), the job is moved to the **dead-letter queue**.
 * Dead jobs can be inspected using a dashboard such as **BullBoard**.
-
-### **Why this increases reliability**
-
-* External API instability does not propagate to the rest of the system.
-* Backoff prevents rate-limit storms and protects the downstream API.
-* Workers can crash, restart, or scale without affecting job integrity.
 
 ---
 
@@ -63,14 +110,12 @@ The API Poller is a dedicated NestJS worker that consumes jobs from the **ingest
 The Data Processor consumes jobs from the **to-process queue**.
 It performs:
 
-* data normalization
 * metric computation (CTR, CPC, ROAS)
-* deduplication
-* persistence into the database
+* persistence into the database (deduplication)
 
 ### **Deduplication Strategy**
 
-A **composite primary key** on *(api_source, ad_id, timestamp)* ensures that duplicate entries are automatically rejected during insertion—this simplifies logic and guarantees consistency.
+A **unique compound index** on *(api_source, ad_id, [group_id], timestamp)* ensures that duplicate entries are automatically rejected or handled via upserts, this simplifies logic and guarantees consistency.
 
 ### **Why this is modular and extensible**
 
@@ -80,27 +125,10 @@ A **composite primary key** on *(api_source, ad_id, timestamp)* ensures that dup
 
 ---
 
-# **6. Storage Layer – PostgreSQL + TimescaleDB**
+# **6. Storage Layer – MongoDB**
 
-The system uses **PostgreSQL with TimescaleDB extension** to efficiently store and query time-series advertising data.
-
-### **Why TimescaleDB**
-
-* Automatic **hypertable partitioning** by time → fast inserts and queries
-* **Compression policies** reduce storage and improve I/O
-* **Retention policies** automatically clean old data
-* **Continuous aggregates** offer materialized metric views for fast real-time queries
-
-### **Why PostgreSQL (instead of NoSQL)**
-
-* Strong consistency guarantees (ACID)
-* Excellent support for aggregate queries used in API analytics
-* Native constraints for deduplication
-* Flexible SQL for multi-dimensional filtering (campaign, platform, date range)
-
-Overall, Timescale optimizes the system for high ingestion rates and fast queries.
-
----
+The system uses **MongoDB** to efficiently store and query multi-dimensional advertising data, leveraging its **Time Series collections** for optimized performance.
+MongoDb offers: schema flexibility, horizontal scalability, built-in operators for calculating metrics.
 
 # **7. API Layer (NestJS + Redis Cache)**
 
@@ -115,11 +143,11 @@ To ensure low-latency responses, the API uses **Redis as a cache layer**, contro
 
 * Frequently-accessed queries (e.g., daily performance summaries) are cached.
 * Cache keys expire automatically based on TTL.
-* Heavy aggregates are served from TimescaleDB *only when necessary*.
+* Heavy aggregates are served from MongoDB *only when necessary*.
 
 ### **Scalability**
 
-* Redis Cache + Timescale continuous aggregates → extremely fast responses even under heavy load.
+* Redis Cache + MongoDB Aggregation Pipeline → extremely fast responses even under heavy load.
 
 ---
 
@@ -149,7 +177,7 @@ K8s offers full control over scaling, monitoring, and fault isolation.
 ### **Managed Services**
 
 * Redis Cluster → Elasticache
-* PostgreSQL + Timescale → AWS RDS
+* MongoDB → **MongoDB Atlas** (Managed Service)
 
 ---
 
@@ -163,20 +191,22 @@ K8s offers full control over scaling, monitoring, and fault isolation.
 ### **Error Tracking**
 
 * Bugsnag for capturing:
+* worker crashes
+* failed jobs
+* API failures
+* unhandled promise rejections
 
-  * worker crashes
-  * failed jobs
-  * API failures
-  * unhandled promise rejections
+
 
 ### **Queue Monitoring**
 
 * BullBoard or Arena dashboard to inspect:
+* job throughput
+* failures
+* dead-letter queue
+* worker performance
 
-  * job throughput
-  * failures
-  * dead-letter queue
-  * worker performance
+
 
 ### **Metrics Monitoring**
 
@@ -188,22 +218,24 @@ K8s offers full control over scaling, monitoring, and fault isolation.
 
 ### **Why the system is highly reliable**
 
-* **Full decoupling** between ingestion, processing, and serving layers
-* Queue-based architecture prevents cascading failures
-* Workers can restart or scale with no data loss
-* Backoff & dead-letter logic prevents system overload
-* PostgreSQL/Timescale ensures data consistency and long-term stability
+* **Full decoupling** between ingestion, processing, and serving layers.
+* Queue-based architecture prevents cascading failures.
+* Workers can restart or scale with no data loss.
+* Backoff & dead-letter logic prevents system overload.
+* MongoDB ensures high availability through **Replica Sets**.
 
 ### **Why the system scales horizontally**
 
-* Every component is independently deployable
-* Worker pools can scale by queue pressure, not CPU usage
-* API layer scales independently from processors and pollers
-* Redis simplifies caching and message passing at scale
-* Kubernetes HPA dynamically adds or removes pods according to real-time load
+* Every component is independently deployable.
+* Worker pools can scale by queue pressure, not just CPU usage.
+* API layer scales independently from processors and pollers.
+* Redis simplifies caching and message passing at scale.
+* MongoDB Sharding allows the storage layer to grow alongside the compute layer.
 
 ### **Why it's future-proof**
 
-* Extremely modular: adding new data pipelines or ML workloads requires creating a new worker and a new queue
-* Supports multiple platforms with different rates and data formats
-* Can evolve into a distributed microservice architecture without code rewrite
+* Extremely modular: adding new data pipelines or ML workloads requires creating a new worker and a new queue.
+* Supports multiple platforms with different rates and data formats.
+* The document model adapts to any new fields introduced by external APIs without downtime.
+
+</details>

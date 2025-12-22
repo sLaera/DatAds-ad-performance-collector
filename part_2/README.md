@@ -1,98 +1,124 @@
-<p align="center">
-  <a href="http://nestjs.com/" target="blank"><img src="https://nestjs.com/img/logo-small.svg" width="120" alt="Nest Logo" /></a>
-</p>
+# Ad Performance Polling Service (NestJS)
 
-[circleci-image]: https://img.shields.io/circleci/build/github/nestjs/nest/master?token=abc123def456
-[circleci-url]: https://circleci.com/gh/nestjs/nest
+This NestJs service exposes a REST endpoint that triggers data polling for a given campaign 
+and date range, handling pagination, rate limiting, validation, and persistence. 
+The api works with platformA apis (facebook), but the architecture is designed to be easily extended to additional ad platforms such as Google or TikTok.
 
-  <p align="center">A progressive <a href="http://nodejs.org" target="_blank">Node.js</a> framework for building efficient and scalable server-side applications.</p>
-    <p align="center">
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/v/@nestjs/core.svg" alt="NPM Version" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/l/@nestjs/core.svg" alt="Package License" /></a>
-<a href="https://www.npmjs.com/~nestjscore" target="_blank"><img src="https://img.shields.io/npm/dm/@nestjs/common.svg" alt="NPM Downloads" /></a>
-<a href="https://circleci.com/gh/nestjs/nest" target="_blank"><img src="https://img.shields.io/circleci/build/github/nestjs/nest/master" alt="CircleCI" /></a>
-<a href="https://discord.gg/G7Qnnhy" target="_blank"><img src="https://img.shields.io/badge/discord-online-brightgreen.svg" alt="Discord"/></a>
-<a href="https://opencollective.com/nest#backer" target="_blank"><img src="https://opencollective.com/nest/backers/badge.svg" alt="Backers on Open Collective" /></a>
-<a href="https://opencollective.com/nest#sponsor" target="_blank"><img src="https://opencollective.com/nest/sponsors/badge.svg" alt="Sponsors on Open Collective" /></a>
-  <a href="https://paypal.me/kamilmysliwiec" target="_blank"><img src="https://img.shields.io/badge/Donate-PayPal-ff3f59.svg" alt="Donate us"/></a>
-    <a href="https://opencollective.com/nest#sponsor"  target="_blank"><img src="https://img.shields.io/badge/Support%20us-Open%20Collective-41B883.svg" alt="Support us"></a>
-  <a href="https://twitter.com/nestframework" target="_blank"><img src="https://img.shields.io/twitter/follow/nestframework.svg?style=social&label=Follow" alt="Follow us on Twitter"></a>
-</p>
-  <!--[![Backers on Open Collective](https://opencollective.com/nest/backers/badge.svg)](https://opencollective.com/nest#backer)
-  [![Sponsors on Open Collective](https://opencollective.com/nest/sponsors/badge.svg)](https://opencollective.com/nest#sponsor)-->
-
-## Description
-
-[Nest](https://github.com/nestjs/nest) framework TypeScript starter repository.
-
-## Project setup
+## Installation
 
 ```bash
-$ npm install
-```
+npm install
+````
 
-## Compile and run the project
+---
 
-```bash
-# development
-$ npm run start
-
-# watch mode
-$ npm run start:dev
-
-# production mode
-$ npm run start:prod
-```
-
-## Run tests
+## Running the application
 
 ```bash
-# unit tests
-$ npm run test
-
-# e2e tests
-$ npm run test:e2e
-
-# test coverage
-$ npm run test:cov
+npm run start
 ```
 
-## Deployment
-
-When you're ready to deploy your NestJS application to production, there are some key steps you can take to ensure it runs as efficiently as possible. Check out the [deployment documentation](https://docs.nestjs.com/deployment) for more information.
-
-If you are looking for a cloud-based platform to deploy your NestJS application, check out [Mau](https://mau.nestjs.com), our official platform for deploying NestJS applications on AWS. Mau makes deployment straightforward and fast, requiring just a few simple steps:
+For development with hot reload:
 
 ```bash
-$ npm install -g @nestjs/mau
-$ mau deploy
+npm run start:dev
 ```
 
-With Mau, you can deploy your application in just a few clicks, allowing you to focus on building features rather than managing infrastructure.
+The server will start on the default NestJS port (`http://localhost:3000`).
 
-## Resources
+---
 
-Check out a few resources that may come in handy when working with NestJS:
+## API Usage
 
-- Visit the [NestJS Documentation](https://docs.nestjs.com) to learn more about the framework.
-- For questions and support, please visit our [Discord channel](https://discord.gg/G7Qnnhy).
-- To dive deeper and get more hands-on experience, check out our official video [courses](https://courses.nestjs.com/).
-- Deploy your application to AWS with the help of [NestJS Mau](https://mau.nestjs.com) in just a few clicks.
-- Visualize your application graph and interact with the NestJS application in real-time using [NestJS Devtools](https://devtools.nestjs.com).
-- Need help with your project (part-time to full-time)? Check out our official [enterprise support](https://enterprise.nestjs.com).
-- To stay in the loop and get updates, follow us on [X](https://x.com/nestframework) and [LinkedIn](https://linkedin.com/company/nestjs).
-- Looking for a job, or have a job to offer? Check out our official [Jobs board](https://jobs.nestjs.com).
+### Poll ad performance data
 
-## Support
+```
+GET /poll-data/:source
+```
 
-Nest is an MIT-licensed open source project. It can grow thanks to the sponsors and support by the amazing backers. If you'd like to join them, please [read more here](https://docs.nestjs.com/support).
+**Path parameters**
 
-## Stay in touch
+* `source`: ad platform source (`facebook`)
 
-- Author - [Kamil Myśliwiec](https://twitter.com/kammysliwiec)
-- Website - [https://nestjs.com](https://nestjs.com/)
-- Twitter - [@nestframework](https://twitter.com/nestframework)
+**Query parameters**
 
-## License
+* `campaignId` (string)
+* `startDate` (ISO date)
+* `endDate` (ISO date)
 
-Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+Example:
+
+```
+GET /poll-data/FACEBOOK?campaignId=fb_camp_123&startDate=2025-11-01&endDate=2025-11-30
+```
+
+> For demo purposes, the endpoint returns the processed data directly
+
+![Result example.png](images/Result%20example.png)
+---
+
+## Running unit tests
+
+```bash
+npm run test
+```
+
+---
+
+## Running end-to-end (e2e) tests
+Before running the e2e tests the minTime in app.service line 36 showld be lowered
+```bash
+npm run test:e2e
+```
+
+---
+
+## Project Structure (high level)
+
+* `app.controller.ts` – HTTP API entry point
+* `app.service.ts` – Core polling, processing, and persistence logic
+* `mapping/` – Platform-specific DTO-to-domain mapping
+* `dtos/` – Request and external API data transfer objects
+* `dataModels/` – MongoDB schemas and domain models
+* `utils/` – Shared utilities (e.g. API client)
+
+---
+
+<details>
+<summary><strong>Implementation details (high-level)</strong></summary>
+
+### Polling and rate limiting
+
+* External API calls are executed through a dedicated `ApiClientService`.
+* Rate limiting is enforced using **Bottleneck**, configured to allow a maximum of 200 calls per hour with a single concurrent request.
+* Pagination is handled via a cursor (`pageCursor`) returned by the external API.
+
+### Data mapping and validation
+
+* Raw Facebook API responses are mapped to the internal `AdPerformance` domain model using a dedicated mapper service.
+* The design allows each platform to define its own DTOs and mapping logic.
+
+### Derived metrics computation
+
+Before persistence, the service computes:
+
+* CTR (`clicks / impressions`)
+* CPC (`spend / clicks`)
+* ROAS (`revenue / spend`)
+
+These fields are stored together with the raw metrics to avoid recomputation at query time.
+
+### Persistence strategy
+
+* Data is stored in in-memory MongoDB using Mongoose.
+* Bulk upsert operations (`bulkWrite`) are used for efficiency.
+* Compound unique indexes ensure idempotency across different ad platforms:
+
+    * Separate index strategies are applied depending on whether `adGroupId` exists.
+
+### Extensibility
+
+* The polling logic is abstracted by `AdSource`, making it straightforward to add new platforms.
+* In a real-world architecture, polling and processing would likely be split into independent workers or microservices.
+
+</details>
